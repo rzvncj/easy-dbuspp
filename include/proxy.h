@@ -102,6 +102,22 @@ public:
                                       const A&... parameters) const;
 
     /*!
+     * Calls a method on the remote object without waiting for, or checking, the answer ("fire and forget"). It is a
+     * normal method call for the receiver, which simply isn't asked to send a reply (so no timeout applies and no
+     * reply, nor error, ever comes back). Meant for clean-up or shutdown requests to a peer that may be gone or stuck.
+     *
+     * It only queues the message on the connection and returns, without a main loop having to be running. If the
+     * process is about to exit, the message may not have been written yet.
+     *
+     * @param method_name The name of the method we want to call on the remote object.
+     * @param parameters  Any parameters that the remote method takes, as for call().
+     * @throw             std::runtime_error if the method name is invalid or the message can't be sent (e.g. the
+     *                    connection is closed). Failures on the receiving side are not reported.
+     */
+    template <typename... A>
+    void call_no_reply(const std::string& method_name, const A&... parameters) const;
+
+    /*!
      * Returns a cached property. When we initialize the proxy, it will cache all the properties
      * of the remote object. When one of those are changed, assuming that the remote object
      * triggers the `"PropertiesChanged"` signal, our cache gets updated as well.
@@ -153,6 +169,8 @@ public:
 private:
     //! Validates the timeout and converts it to what GDBus wants.
     static gint to_gdbus_timeout(std::chrono::milliseconds timeout);
+
+    void send_no_reply(const std::string& method_name, GVariant* parameters, GUnixFDList* fd_list) const;
 
     template <typename R, typename... A>
     R call_impl(gint timeout_msec, const std::string& method_name, const A&... parameters) const;

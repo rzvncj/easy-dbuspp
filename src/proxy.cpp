@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
+#include <memory>
 #include <proxy.h>
 #include <session_manager.h>
 #include <stdexcept>
@@ -42,6 +43,32 @@ gint proxy::to_gdbus_timeout(std::chrono::milliseconds timeout)
         throw std::invalid_argument("Proxy timeout out of range: " + std::to_string(timeout.count()) + " ms");
 
     return static_cast<gint>(timeout.count());
+}
+
+void proxy::send_no_reply(const std::string& method_name, GVariant* parameters, GUnixFDList* fd_list) const
+{
+    if (!g_dbus_is_member_name(method_name.c_str()))
+        throw std::runtime_error("Proxy method call error: '" + method_name + "' is not a valid D-Bus method name");
+
+    const std::unique_ptr<GDBusMessage, decltype(&g_object_unref)> message {
+        g_dbus_message_new_method_call(bus_name_.c_str(), object_path_.generic_string().c_str(),
+                                       interface_name_.c_str(), method_name.c_str()),
+        g_object_unref};
+
+    g_dbus_message_set_flags(message.get(), G_DBUS_MESSAGE_FLAGS_NO_REPLY_EXPECTED);
+    g_dbus_message_set_body(message.get(), parameters);
+
+    if (fd_list)
+        g_dbus_message_set_unix_fd_list(message.get(), fd_list);
+
+    GError* raw_error {nullptr};
+
+    g_dbus_connection_send_message(g_dbus_proxy_get_connection(proxy_), message.get(), G_DBUS_SEND_MESSAGE_FLAGS_NONE,
+                                   nullptr, &raw_error);
+    g_error_ptr error {raw_error, g_error_free};
+
+    if (error)
+        throw std::runtime_error("Proxy method call error: " + std::string {error->message});
 }
 
 std::string proxy::unique_bus_name() const

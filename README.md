@@ -445,6 +445,20 @@ easydbuspp::proxy proxy {session_manager, BUS_NAME, INTERFACE_NAME, OBJECT_PATH,
 
 `cached_property()` throws on such a proxy. `property()` and `call()` work as usual.
 
+### Fire and forget
+
+For clean-up or shutdown requests to a peer that may be gone or stuck, waiting for an answer
+(up to the timeout) is pointless. `call_no_reply()` sends the call and returns at once:
+
+```cpp
+proxy.call_no_reply("ForceShutdown", "registration failed");
+```
+
+The receiver handles it like any method call, but no reply is requested, so none comes back,
+not even an error from the remote method. Only problems with sending (an invalid method name, a
+closed connection) are thrown, as `std::runtime_error`. No main loop needs to be running to use
+it. If the process exits right away, the message might not have been written yet.
+
 ### Passing D-Bus context to methods
 
 This library deliberately makes a big effort to shield the user from having to deal with

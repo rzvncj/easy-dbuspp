@@ -65,6 +65,16 @@ R proxy::call_impl(gint timeout_msec, const std::string& method_name, const A&..
     }
 }
 
+template <typename... A>
+void proxy::call_no_reply(const std::string& method_name, const A&... parameters) const
+{
+    auto               fn_args = std::make_tuple(parameters...);
+    g_unix_fd_list_ptr fd_list {extract_g_unix_fd_list(fn_args)};
+    g_variant_ptr      body {g_variant_ref_sink(to_gvariant(fn_args)), g_variant_unref};
+
+    send_no_reply(method_name, body.get(), fd_list.get());
+}
+
 template <typename T>
 T proxy::cached_property(const std::string& property_name) const
 {
