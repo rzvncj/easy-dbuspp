@@ -105,6 +105,7 @@ test_names = [
     'properties_changed',
     'idle_detector_reenable',
     'object_registration',
+    'manual_registration',
     'type_mismatch',
     'concurrent_objects',
     'exception_safety',

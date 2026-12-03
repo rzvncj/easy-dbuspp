@@ -104,6 +104,9 @@ void session_manager::on_bus_acquired(GDBusConnection* connection, const gchar* 
     const std::lock_guard lock {manager->registry_->mutex};
 
     for (auto&& obj_ptr : manager->registry_->objects) {
+        if (obj_ptr->registration_mode_ == object::registration_mode::MANUAL)
+            continue;
+
         try {
             obj_ptr->connect();
         } catch (const std::exception& e) {

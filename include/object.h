@@ -36,6 +36,11 @@ class session_manager;
  * that is created after the session_manager already has its bus connection isn't registered automatically: add
  * everything first, then call publish().
  *
+ * Objects created before the connection is up are registered automatically at some unpredictable moment once it
+ * is, after which methods and properties can't be added anymore. If that's a problem (e.g. when objects are set up
+ * on other threads while the main loop is already starting), pass registration_mode::MANUAL: such an object is never
+ * registered until publish() is called, so it can be set up at leisure.
+ *
  * An object may be destroyed after its session_manager (which then disconnects it from the bus). It can't be
  * published or emit signals anymore: publish() does nothing, and emitting a signal throws std::runtime_error.
  */
@@ -50,6 +55,9 @@ public:
     //! Used in (optional) pre-request handlers.
     enum class request_type { METHOD, GET_PROPERTY, SET_PROPERTY };
 
+    //! Whether the object gets registered on the bus by itself when its session_manager connects.
+    enum class registration_mode { AUTOMATIC, MANUAL };
+
     //! Type to which all pre-request handler callbacks must conform.
     using pre_request_handler_t = std::function<void(request_type, const dbus_context&)>;
 
@@ -63,8 +71,11 @@ public:
      *                        "net.my_domain.my_host.widget_interface".
      * @param object_path     The object path that will uniquely identify this object. It would look like a
      *                        UNIX filesystem path (e.g. "/net/my_domain/my_host/shiniest_widget").
+     * @param mode            registration_mode::AUTOMATIC (the default) registers the object as soon as the bus
+     *                        connection is up. registration_mode::MANUAL leaves that to publish().
      */
-    object(session_manager& session_mgr, const std::string& interface_name, const object_path_t& object_path);
+    object(session_manager& session_mgr, const std::string& interface_name, const object_path_t& object_path,
+           registration_mode mode = registration_mode::AUTOMATIC);
 
     //! Destructor. If applicable, will disconnect the object from its D-Bus connection.
     ~object() noexcept;
@@ -234,11 +245,10 @@ public:
     object_path_t object_path() const;
 
     /*!
-     * Register the object on the bus right now, using what has been added to it so far. Only needed for objects
-     * created after their session_manager has already established its bus connection (before that, registration
-     * happens automatically). Calling it again re-registers the object. Methods and properties cannot be added after
-     * the object is registered.
-     * Does nothing if there is no bus connection yet.
+     * Register the object on the bus right now, using what has been added to it so far. Needed for objects created
+     * after their session_manager has already established its bus connection, and for registration_mode::MANUAL
+     * objects (registration of other objects happens automatically). Calling it again re-registers the object. Methods
+     * and properties cannot be added after the object is registered. Does nothing if there is no bus connection yet.
      *
      * @throw std::runtime_error if the registration fails (e.g. another object already uses this path and interface).
      */
@@ -283,6 +293,7 @@ private:
     session_manager&                                                                              session_manager_;
     lifetime_guard_ptr                                                                            manager_lifetime_;
     std::shared_ptr<object_registry>                                                              registry_;
+    registration_mode                                                                             registration_mode_;
     guint                                                                                         registration_id_ {0};
     std::string                                                                                   interface_name_;
     object_path_t                                                                                 object_path_;

@@ -32,10 +32,15 @@ int main()
         threads.emplace_back([&] {
             try {
                 for (int i = 0; i < 30; ++i) {
-                    // No add_*() calls: the object may get registered at any moment, and nothing can be added then.
-                    const easydbuspp::object temporary {
+                    // Manual registration: an automatically registered object could be registered at any moment, after
+                    // which nothing can be added to it.
+                    easydbuspp::object temporary {
                         obj_session_manager, INTERFACE_NAME,
-                        easydbuspp::object_path_t {"/net/test/EasyDBuspp/Temp" + std::to_string(i)}};
+                        easydbuspp::object_path_t {"/net/test/EasyDBuspp/Temp" + std::to_string(i)},
+                        easydbuspp::object::registration_mode::MANUAL};
+
+                    temporary.add_method("Nothing", [] {
+                    });
                 }
             } catch (const std::exception& e) {
                 std::cerr << "Object thread failed: " << e.what() << '\n';

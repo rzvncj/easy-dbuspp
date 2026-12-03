@@ -216,6 +216,15 @@ before starting the loop. If you create an object later, add its methods and pro
 `object.publish()`. Methods and properties cannot be added after registration. Registration failures (e.g. two
 objects using the same path and interface) are logged, and `publish()` throws.
 
+An object that is set up while the loop is already starting (e.g. on another thread) might get registered
+automatically at any moment, which makes `add_method()` and friends unpredictable. Create it with
+`easydbuspp::object::registration_mode::MANUAL` to keep it unregistered until you call `publish()`:
+
+```cpp
+easydbuspp::object object {session_manager, INTERFACE_NAME, OBJECT_PATH,
+                           easydbuspp::object::registration_mode::MANUAL};
+```
+
 And that's it! You can introspect and use your shiny new D-Bus object with one of a variety of
 command line or GUI tools:
 

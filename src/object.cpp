@@ -68,14 +68,15 @@ void set_property_error(GError** error, const std::exception& exception) noexcep
 
 } // end of anonymous namespace
 
-object::object(session_manager& session_mgr, const std::string& interface_name, const object_path_t& object_path)
+object::object(session_manager& session_mgr, const std::string& interface_name, const object_path_t& object_path,
+               registration_mode mode)
     : session_manager_ {session_mgr}, manager_lifetime_ {session_mgr.lifetime_}, registry_ {session_mgr.registry_},
-      interface_name_ {interface_name}, object_path_ {object_path},
+      registration_mode_ {mode}, interface_name_ {interface_name}, object_path_ {object_path},
       introspection_data_ {nullptr, g_dbus_node_info_unref}
 {
     session_manager_.attach(this);
 
-    if (session_manager_.connection_)
+    if (mode == registration_mode::AUTOMATIC && session_manager_.connection_)
         g_warning(
             "Object '%s' was created after the bus connection was established, so it won't be registered "
             "until publish() is called",
