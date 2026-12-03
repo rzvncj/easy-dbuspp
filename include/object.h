@@ -11,6 +11,7 @@
 #include "session_manager.h"
 #include "type_mapping.h"
 #include "types.h"
+#include <atomic>
 #include <cstdlib>
 #include <functional>
 #include <memory>
@@ -110,6 +111,17 @@ public:
      */
     template <typename T>
     void add_property(const std::string& name, T&& value);
+
+    /*!
+     * Add an atomic read-write property. Reads and writes use the atomic value's
+     * load() and store() operations, respectively.
+     *
+     * @param name  The name of the property, as displayed when introspecting the D-Bus object.
+     * @param value The atomic value backing the property. It must outlive the object.
+     * @throw std::runtime_error if a property with this name was already added.
+     */
+    template <typename T>
+    void add_property(const std::string& name, std::atomic<T>& value);
 
     /*!
      * Add a property (generates XML introspection data as well). This will create a read, readwrite,

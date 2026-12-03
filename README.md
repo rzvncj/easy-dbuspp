@@ -115,6 +115,14 @@ std::string readwrite_str {"This value can be modified"};
 object.add_property("ReadWriteStringProp", readwrite_str);
 ```
 
+For scalar values that may also be accessed by other threads, an `std::atomic<T>`
+can be registered directly. The property uses atomic loads and stores:
+
+```cpp
+std::atomic<int32_t> thread_safe_value {0};
+object.add_property("ThreadSafeValue", thread_safe_value);
+```
+
 Properties can also be registered by providing setter and getter callbacks.
 If only the getter callback is provided, the property will be read-only.
 If both are provided, the property will be readwrite. And if only the setter

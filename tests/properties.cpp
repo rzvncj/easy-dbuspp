@@ -4,6 +4,7 @@
 
 #include "wait_for_service.h"
 #include <algorithm>
+#include <atomic>
 #include <easydbuspp.h>
 #include <iostream>
 
@@ -20,7 +21,7 @@ int main()
 
         object.add_property("ReadOnlyLiteral", 42);
 
-        double double_property = 3.14;
+        std::atomic<double> double_property {3.14};
         object.add_property("ReadWriteDouble", double_property);
 
         std::string write_only_string_property;
@@ -66,7 +67,7 @@ int main()
         if (!exception_caught)
             throw std::runtime_error("Write to 'ReadOnlyLiteral' succeeded, and it shouldn't have!");
 
-        if (proxy.cached_property<double>("ReadWriteDouble") != double_property)
+        if (proxy.cached_property<double>("ReadWriteDouble") != double_property.load())
             throw std::runtime_error("'ReadWriteDouble' is not the expected value!");
 
         const double new_double_value {1.5};
