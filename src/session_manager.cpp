@@ -245,9 +245,9 @@ void session_manager::free_signal_subscription(gpointer data) noexcept
     delete static_cast<signal_subscription*>(data);
 }
 
-void session_manager::on_signal(GDBusConnection* /* connection */, const gchar* /* sender_name */,
-                                const gchar* /* object_path */, const gchar* /* interface_name */,
-                                const gchar* signal_name, GVariant* parameters, gpointer user_data)
+void session_manager::on_signal(GDBusConnection* /* connection */, const gchar* sender_name, const gchar* object_path,
+                                const gchar* interface_name, const gchar* signal_name, GVariant* parameters,
+                                gpointer user_data)
 {
     const auto& subscription = *static_cast<signal_subscription*>(user_data);
 
@@ -262,7 +262,10 @@ void session_manager::on_signal(GDBusConnection* /* connection */, const gchar* 
     const request_scope scope {*subscription.own_guard};
 
     try {
-        subscription.handler(parameters);
+        const dbus_context context {sender_name ? sender_name : "", interface_name ? interface_name : "",
+                                    object_path ? object_path : "", signal_name ? signal_name : ""};
+
+        subscription.handler(parameters, context);
     } catch (const std::exception& e) {
         g_warning("Exception in signal handler for '%s': %s", signal_name, e.what());
     } catch (...) {

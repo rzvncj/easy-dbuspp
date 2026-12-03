@@ -35,7 +35,7 @@ struct object_registry {
  */
 class session_manager {
 
-    using signal_handler_t = std::function<void(GVariant*)>;
+    using signal_handler_t = std::function<void(GVariant*, const dbus_context&)>;
 
 public:
     //! Identifies one signal subscription.
@@ -84,7 +84,11 @@ public:
      * @param callable       Any callable object (as long as it can be converted to an `std::function`).
      *                       So a lambda, a function pointer, a custom functor, etc. The parameter
      *                       types and number must match the types and number of arguments of the signal.
-     *                       Move-only and `mutable` callables are fine.
+     *                       Move-only and `mutable` callables are fine. It may also take a
+     *                       `const dbus_context&` parameter, anywhere in the list, that doesn't count as a
+     *                       signal argument. It gets filled in with the signal's origin: `bus_name` is the
+     *                       sender's unique bus name (even if the subscription filters on a well-known one),
+     *                       `object_path` and `interface_name` are the emitter's, and `name` is the signal name.
      * @param sender         (Optional) If this is not empty, the unique bus name of the sender of the
      *                       signal. It would only not be empty for unicast signals. Broadcast signals
      *                       do not require this.

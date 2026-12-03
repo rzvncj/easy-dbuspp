@@ -9,6 +9,16 @@
 
 namespace easydbuspp {
 
+namespace detail {
+
+//! The tuple of what a signal carries for a handler with parameters A..., i.e. without any dbus_context.
+template <typename... A>
+using signal_arguments_t
+    = decltype(std::tuple_cat(std::declval<std::conditional_t<std::is_same_v<std::decay_t<A>, dbus_context>,
+                                                              std::tuple<>, std::tuple<std::decay_t<A>>>>()...));
+
+} // end of namespace detail
+
 template <typename C, typename... A>
 session_manager::signal_handler_t session_manager::generate_signal_handler(C&& callable,
                                                                            const std::function<void(A...)>&)
@@ -16,20 +26,29 @@ session_manager::signal_handler_t session_manager::generate_signal_handler(C&& c
     // std::function needs copyable handlers, so a shared callable is what allows move-only and mutable ones.
     auto shared_callable = std::make_shared<std::decay_t<C>>(std::forward<C>(callable));
 
-    return [shared_callable](GVariant* parameters) {
+    return [shared_callable](GVariant* parameters, const dbus_context& context) {
+        using arguments_t = detail::signal_arguments_t<A...>;
+
         // Anybody can emit a signal with any parameters, so don't trust them.
-        if (!parameters || !g_variant_is_of_type(parameters, to_dbus_type<std::tuple<std::decay_t<A>...>>()))
+        if (!parameters || !g_variant_is_of_type(parameters, to_dbus_type<arguments_t>()))
             throw std::runtime_error {"Signal parameters are of type '"
                                       + std::string {parameters ? g_variant_get_type_string(parameters) : "(null)"}
-                                      + "', expected '" + to_dbus_type_string<std::tuple<std::decay_t<A>...>>() + "'!"};
+                                      + "', expected '" + to_dbus_type_string<arguments_t>() + "'!"};
 
         std::tuple<std::decay_t<A>...> fn_args;
         gsize                          arg_index {0};
 
+        auto init = [parameters, &arg_index, &context](auto& arg) {
+            if constexpr (std::is_same_v<std::decay_t<decltype(arg)>, dbus_context>)
+                arg = context;
+            else
+                arg = extract<decltype(arg)>(parameters, arg_index++);
+        };
+
         // Initialize the tuple
         std::apply(
-            [parameters, &arg_index](auto&&... args) {
-                ((args = extract<decltype(args)>(parameters, arg_index++)), ...);
+            [&init](auto&&... args) {
+                ((init(args)), ...);
             },
             fn_args);
 

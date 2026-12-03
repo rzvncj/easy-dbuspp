@@ -397,6 +397,17 @@ running and will never run again, so whatever it uses can be freed right away. (
 from within the callback itself, it only prevents later calls.) Don't call it while holding
 a lock the callback needs.
 
+A signal callback can also learn where the signal came from. Add a `const easydbuspp::dbus_context&`
+parameter anywhere in its parameter list (it doesn't count as a signal argument, see below): `bus_name`
+is the sender's unique bus name, `object_path` and `interface_name` are the emitter's, and `name` is the
+signal name. This is useful when subscribing without filtering on an object path:
+
+```cpp
+session_manager.signal_subscribe("BroadcastSignal", [](const easydbuspp::dbus_context& dc, int i) {
+    std::cout << "Signal from " << dc.bus_name << " at " << dc.object_path << ": " << i << std::endl;
+});
+```
+
 ### Passing D-Bus context to methods
 
 This library deliberately makes a big effort to shield the user from having to deal with
