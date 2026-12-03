@@ -8,6 +8,7 @@
 #include "params.h"
 #include "type_mapping.h"
 #include "types.h"
+#include <chrono>
 #include <cstdlib>
 #include <functional>
 #include <utility>
@@ -23,6 +24,21 @@ class proxy {
 
 public:
     /*!
+     * Use this as the timeout to get GDBus's default (currently 25 seconds, unless the remote object sets its own),
+     * which is what proxies do unless told otherwise.
+     */
+    static constexpr std::chrono::milliseconds default_timeout {-1};
+
+    /*!
+     * Use this as the timeout to wait for a reply forever. (This is what GDBus makes of INT_MAX milliseconds; it is
+     * not "about 24 days".)
+     */
+    static constexpr std::chrono::milliseconds no_timeout {G_MAXINT};
+
+    //! Whether creating a proxy fetches the remote object's properties into the cache that cached_property() reads.
+    enum class property_loading { LOAD, DO_NOT_LOAD };
+
+    /*!
      * Constructor.
      *
      * @param session_mgr    The session_manager object that manages an established connection to
@@ -30,9 +46,20 @@ public:
      * @param bus_name       The bus name that the remote object is connected to.
      * @param interface_name The interface we want to use on the remote object.
      * @param object_path    The path of the remote object.
+     * @param timeout        How long method calls and property accesses through this proxy wait for a reply before
+     *                       failing with a std::runtime_error. Either default_timeout, no_timeout, or a positive
+     *                       number of milliseconds below that. It doesn't apply to creating the proxy itself (see
+     *                       'properties').
+     * @param properties     property_loading::LOAD (the default) fetches all the properties of the remote object while
+     *                       creating the proxy, which is what cached_property() needs. That can take as long as the
+     *                       remote object takes to answer (GDBus gives up after its default timeout, whatever the
+     *                       'timeout' is) and costs a round trip. property_loading::DO_NOT_LOAD skips it, so creating
+     *                       the proxy doesn't depend on the remote object, but cached_property() can't be used.
+     * @throw std::invalid_argument if the timeout is out of range.
      */
     proxy(session_manager& session_mgr, const std::string& bus_name, const std::string& interface_name,
-          const object_path_t& object_path);
+          const object_path_t& object_path, std::chrono::milliseconds timeout = default_timeout,
+          property_loading properties = property_loading::LOAD);
 
     //! Destructor. Cleans managed resources up.
     virtual ~proxy() noexcept;
@@ -57,10 +84,22 @@ public:
      *                    of the method.
      * @return            Whatever the remote method returns. For multiple return values, this
      *                    will need to be an `std::tuple`.
-     * @throw             dbus_error for a remote error with a D-Bus error name; std::runtime_error otherwise
+     * @throw             dbus_error for a remote error with a D-Bus error name; std::runtime_error otherwise,
+     *                    including when no reply arrives within the proxy's timeout.
      */
     template <typename R, typename... A>
     [[nodiscard]] R call(const std::string& method_name, const A&... parameters) const;
+
+    /*!
+     * Like call(), but waits for the reply for 'timeout' instead of the proxy's own timeout. Useful for the odd
+     * operation that needs more (or less) time than the rest.
+     *
+     * @param timeout     default_timeout, no_timeout, or a positive number of milliseconds below that.
+     * @throw             std::invalid_argument if the timeout is out of range, plus whatever call() throws.
+     */
+    template <typename R, typename... A>
+    [[nodiscard]] R call_with_timeout(std::chrono::milliseconds timeout, const std::string& method_name,
+                                      const A&... parameters) const;
 
     /*!
      * Returns a cached property. When we initialize the proxy, it will cache all the properties
@@ -69,6 +108,8 @@ public:
      *
      * @param  property_name The name of the property we want to query.
      * @return The value of the requested property.
+     * @throw  std::runtime_error if the proxy was created with property_loading::DO_NOT_LOAD, or the property
+     *         doesn't exist.
      */
     template <typename T>
     [[nodiscard]] T cached_property(const std::string& property_name) const;
@@ -80,6 +121,7 @@ public:
      *
      * @param property_name The name of the property we want to query.
      * @param new_value     The new value we want to set the property to.
+     * @throw std::runtime_error if the proxy was created with property_loading::DO_NOT_LOAD.
      */
     template <typename T>
     void cached_property(const std::string& property_name, const T& new_value);
@@ -109,10 +151,18 @@ public:
     [[nodiscard]] T property(const std::string& property_name) const;
 
 private:
+    //! Validates the timeout and converts it to what GDBus wants.
+    static gint to_gdbus_timeout(std::chrono::milliseconds timeout);
+
+    template <typename R, typename... A>
+    R call_impl(gint timeout_msec, const std::string& method_name, const A&... parameters) const;
+
     session_manager& session_manager_;
     std::string      bus_name_;
     std::string      interface_name_;
     object_path_t    object_path_;
+    gint             timeout_msec_;
+    property_loading properties_;
     GDBusProxy*      proxy_ {nullptr};
 };
 

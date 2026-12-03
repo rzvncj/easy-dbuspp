@@ -10,6 +10,19 @@ namespace easydbuspp {
 template <typename R, typename... A>
 R proxy::call(const std::string& method_name, const A&... parameters) const
 {
+    return call_impl<R>(timeout_msec_, method_name, parameters...);
+}
+
+template <typename R, typename... A>
+R proxy::call_with_timeout(std::chrono::milliseconds timeout, const std::string& method_name,
+                           const A&... parameters) const
+{
+    return call_impl<R>(to_gdbus_timeout(timeout), method_name, parameters...);
+}
+
+template <typename R, typename... A>
+R proxy::call_impl(gint timeout_msec, const std::string& method_name, const A&... parameters) const
+{
     // GLib rejects invalid names without setting an error, so catch them first.
     if (!g_dbus_is_member_name(method_name.c_str()))
         throw std::runtime_error("Proxy method call error: '" + method_name + "' is not a valid D-Bus method name");
@@ -21,7 +34,7 @@ R proxy::call(const std::string& method_name, const A&... parameters) const
     g_unix_fd_list_ptr fd_list {extract_g_unix_fd_list(fn_args)};
 
     g_variant_ptr result {g_dbus_proxy_call_with_unix_fd_list_sync(proxy_, method_name.c_str(), to_gvariant(fn_args),
-                                                                   G_DBUS_CALL_FLAGS_NONE, -1, fd_list.get(),
+                                                                   G_DBUS_CALL_FLAGS_NONE, timeout_msec, fd_list.get(),
                                                                    &out_fd_list, nullptr, &raw_error),
                           g_variant_unref};
 
@@ -55,6 +68,10 @@ R proxy::call(const std::string& method_name, const A&... parameters) const
 template <typename T>
 T proxy::cached_property(const std::string& property_name) const
 {
+    if (properties_ == property_loading::DO_NOT_LOAD)
+        throw std::runtime_error("Property '" + property_name
+                                 + "' can't be read from the cache: the proxy was created without loading properties!");
+
     g_variant_ptr result {g_dbus_proxy_get_cached_property(proxy_, property_name.c_str()), g_variant_unref};
 
     if (!result)
@@ -67,13 +84,22 @@ T proxy::cached_property(const std::string& property_name) const
 template <typename T>
 void proxy::cached_property(const std::string& property_name, const T& new_value)
 {
+    if (properties_ == property_loading::DO_NOT_LOAD)
+        throw std::runtime_error("Property '" + property_name
+                                 + "' can't be set in the cache: the proxy was created without loading properties!");
+
     g_dbus_proxy_set_cached_property(proxy_, property_name.c_str(), to_gvariant(new_value));
 }
 
 template <typename T>
 void proxy::property(const std::string& property_name, const T& new_value)
 {
-    proxy props_proxy {session_manager_, bus_name_, "org.freedesktop.DBus.Properties", object_path_};
+    proxy props_proxy {session_manager_,
+                       bus_name_,
+                       "org.freedesktop.DBus.Properties",
+                       object_path_,
+                       std::chrono::milliseconds {timeout_msec_},
+                       property_loading::DO_NOT_LOAD};
 
     if constexpr (decay_same_v<T, char*>)
         props_proxy.call<void>("Set", interface_name_, property_name, std::variant<std::string> {new_value});
@@ -84,7 +110,12 @@ void proxy::property(const std::string& property_name, const T& new_value)
 template <typename T>
 T proxy::property(const std::string& property_name) const
 {
-    proxy props_proxy {session_manager_, bus_name_, "org.freedesktop.DBus.Properties", object_path_};
+    proxy props_proxy {session_manager_,
+                       bus_name_,
+                       "org.freedesktop.DBus.Properties",
+                       object_path_,
+                       std::chrono::milliseconds {timeout_msec_},
+                       property_loading::DO_NOT_LOAD};
     return std::get<0>(props_proxy.call<std::variant<T>>("Get", interface_name_, property_name));
 }
 

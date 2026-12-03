@@ -408,6 +408,43 @@ session_manager.signal_subscribe("BroadcastSignal", [](const easydbuspp::dbus_co
 });
 ```
 
+### Call timeouts
+
+By default a proxy waits for GDBus's default reply timeout (25 seconds) before a method call
+or property access fails with an `std::runtime_error`. To fail faster (or wait longer), pass a
+timeout when creating the proxy:
+
+```cpp
+using namespace std::chrono_literals;
+
+easydbuspp::proxy proxy {session_manager, BUS_NAME, INTERFACE_NAME, OBJECT_PATH, 5s};
+```
+
+It applies to `call()` and to `property()` (reading and writing). One call can use a different
+timeout with `call_with_timeout()`:
+
+```cpp
+auto result = proxy.call_with_timeout<std::string>(60s, "SlowMethod");
+```
+
+A timeout is a local error, so it is thrown as a plain `std::runtime_error`, not as an
+`easydbuspp::dbus_error`. The valid values are `easydbuspp::proxy::default_timeout` (GDBus's
+default), `easydbuspp::proxy::no_timeout` (wait forever) or a positive number of milliseconds
+below that; anything else throws `std::invalid_argument`. (A timeout of 0 would make every call
+fail, and `INT_MAX` milliseconds doesn't mean 24 days: GDBus takes it as "never".)
+
+The timeout doesn't cover creating the proxy. By default that fetches all properties of the
+remote object, which `cached_property()` reads, and GDBus waits for them up to its own default
+timeout. If you don't use `cached_property()`, skip that (and a round trip) with
+`property_loading::DO_NOT_LOAD`:
+
+```cpp
+easydbuspp::proxy proxy {session_manager, BUS_NAME, INTERFACE_NAME, OBJECT_PATH, 5s,
+                         easydbuspp::proxy::property_loading::DO_NOT_LOAD};
+```
+
+`cached_property()` throws on such a proxy. `property()` and `call()` work as usual.
+
 ### Passing D-Bus context to methods
 
 This library deliberately makes a big effort to shield the user from having to deal with

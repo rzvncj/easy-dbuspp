@@ -115,6 +115,7 @@ test_names = [
     'multiple_signal_subscriptions',
     'signal_unsubscribe_waits',
     'signal_context',
+    'proxy_timeout',
     'variant_alternatives',
     'pre_request_handler',
     'broadcast_signal',
