@@ -130,6 +130,7 @@ public:
     /*!
      * Add a mutex-protected read-write property. The mutex must also be used by
      * any other code accessing value.
+     * Do not hold the mutex while making synchronous D-Bus calls.
      *
      * @param name  The name of the property, as displayed when introspecting the D-Bus object.
      * @param value The value backing the property. It must outlive the object.
