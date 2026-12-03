@@ -124,6 +124,8 @@ template <typename C>
 void object::add_method(const std::string& name, C&& callable, const std::vector<std::string>& in_argument_names,
                         const std::vector<std::string>& out_argument_names)
 {
+    const std::lock_guard lock {registry_->mutex};
+
     if (registration_id_ != 0)
         throw std::runtime_error("Can't add method '" + name + "' to an already registered object!");
 
@@ -159,6 +161,8 @@ template <typename... A>
 std::function<void(const std::string&, A...)> object::add_signal(const std::string& name, bool unicast,
                                                                  const std::vector<std::string>& argument_names)
 {
+    const std::lock_guard lock {registry_->mutex};
+
     if (!argument_names.empty() && argument_names.size() != sizeof...(A))
         throw std::runtime_error("Signal '" + name
                                  + "': number of in argument names does not match number of arguments!");
@@ -199,6 +203,8 @@ std::function<void(const std::string&, A...)> object::add_signal(const std::stri
 template <typename T>
 void object::add_property(const std::string& name, T&& value)
 {
+    const std::lock_guard lock {registry_->mutex};
+
     if (registration_id_ != 0)
         throw std::runtime_error("Can't add property '" + name + "' to an already registered object!");
 
@@ -239,6 +245,8 @@ void object::add_property(const std::string& name, T&& value)
 template <typename T>
 void object::add_property(const std::string& name, std::atomic<T>& value)
 {
+    const std::lock_guard lock {registry_->mutex};
+
     if (registration_id_ != 0)
         throw std::runtime_error("Can't add property '" + name + "' to an already registered object!");
 
@@ -264,6 +272,8 @@ void object::add_property(const std::string& name, std::atomic<T>& value)
 template <typename T>
 void object::add_property(const std::string& name, T& value, std::shared_mutex& mutex)
 {
+    const std::lock_guard lock {registry_->mutex};
+
     if (registration_id_ != 0)
         throw std::runtime_error("Can't add property '" + name + "' to an already registered object!");
 
@@ -294,6 +304,8 @@ template <typename T>
 void object::add_property(const std::string& name, const std::function<T()>& getter,
                           const std::function<bool(const T&)>& setter)
 {
+    const std::lock_guard lock {registry_->mutex};
+
     if (registration_id_ != 0)
         throw std::runtime_error("Can't add property '" + name + "' to an already registered object!");
 
