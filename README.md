@@ -563,6 +563,13 @@ Running the automated unit tests (optional), from the `build` directory:
 meson test
 ```
 
+For a ThreadSanitizer build, use the repository suppressions for known GLib,
+GObject, and GIO reports:
+
+```
+TSAN_OPTIONS="suppressions=$PWD/../tsan.supp" meson test
+```
+
 The library can be installed with:
 
 ```

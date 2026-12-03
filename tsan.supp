@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: © 2026 Răzvan Cojocaru <razvanc@mailbox.org>
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# GLib, GObject, and GIO use internal state that can produce reports in
+# ThreadSanitizer when their callbacks and teardown run on different threads.
+race:libglib-2.0.so.0
+race:libgobject-2.0.so.0
+race:libgio-2.0.so.0
