@@ -112,6 +112,7 @@ test_names = [
     'object_self_destroy',
     'session_manager_destroyed',
     'multiple_signal_subscriptions',
+    'signal_unsubscribe_waits',
     'variant_alternatives',
     'pre_request_handler',
     'broadcast_signal',

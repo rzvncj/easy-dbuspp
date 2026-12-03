@@ -38,13 +38,14 @@ session_manager::signal_handler_t session_manager::generate_signal_handler(C&& c
 }
 
 template <typename C>
-void session_manager::signal_subscribe(const std::string& signal_name, C&& callable, const std::string& sender,
-                                       const std::string& interface_name, const object_path_t& object_path)
+session_manager::signal_subscription_id_t
+session_manager::signal_subscribe(const std::string& signal_name, C&& callable, const std::string& sender,
+                                  const std::string& interface_name, const object_path_t& object_path)
 {
     using std_function_type = decltype(std::function {std::forward<C>(callable)});
 
-    subscribe_to_signal(signal_name, generate_signal_handler(std::forward<C>(callable), std_function_type {}), sender,
-                        interface_name, object_path);
+    return subscribe_to_signal(signal_name, generate_signal_handler(std::forward<C>(callable), std_function_type {}),
+                               sender, interface_name, object_path);
 }
 
 } // end of namespace easydbuspp

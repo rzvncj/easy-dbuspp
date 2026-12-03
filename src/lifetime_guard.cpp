@@ -56,6 +56,16 @@ void lifetime_guard::close()
     }
 }
 
+void lifetime_guard::close_without_waiting()
+{
+    std::function<void()> discarded_callback;
+
+    const std::lock_guard lock {mutex_};
+
+    owner_             = nullptr;
+    discarded_callback = std::move(deferred_callback_);
+}
+
 std::function<void()> lifetime_guard::close_later(std::function<void()> callback)
 {
     if (!callback)

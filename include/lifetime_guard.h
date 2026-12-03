@@ -36,6 +36,12 @@ public:
     //! Refuses new requests, discards pending deferred cleanup, and waits for in-flight requests to finish.
     void close();
 
+    /*
+     * Like close(), but doesn't wait, so it can be called from within one of the guarded requests. A request that is
+     * already running keeps running; it just can't be followed by new ones.
+     */
+    void close_without_waiting();
+
     //! Refuses new requests and returns a callback to run after in-flight requests finish.
     std::function<void()> close_later(std::function<void()> callback);
 

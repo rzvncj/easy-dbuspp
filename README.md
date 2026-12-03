@@ -382,6 +382,12 @@ proxy.call<void>("TriggerBroadcastSignal");
 Once the signal is triggered, the callback is called, which stops the main thread loop,
 which allows the process to exit.
 
+`signal_subscribe()` returns a `signal_subscription_id_t`. Pass it to `signal_unsubscribe()`
+to stop receiving that signal. Once `signal_unsubscribe()` returns, the callback is not
+running and will never run again, so whatever it uses can be freed right away. (When called
+from within the callback itself, it only prevents later calls.) Don't call it while holding
+a lock the callback needs.
+
 ### Passing D-Bus context to methods
 
 This library deliberately makes a big effort to shield the user from having to deal with

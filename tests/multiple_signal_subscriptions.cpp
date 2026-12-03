@@ -37,19 +37,21 @@ int main()
         std::atomic<int> handler_1_calls {0};
         std::atomic<int> handler_2_calls {0};
 
-        proxy_session_manager.signal_subscribe("TestSignal", [&handler_1_calls](const std::string& s, int32_t i) {
-            if (s != "hello" || i != 42)
-                throw std::runtime_error("Handler 1: unexpected signal parameters!");
+        const auto handler_1_subscription
+            = proxy_session_manager.signal_subscribe("TestSignal", [&handler_1_calls](const std::string& s, int32_t i) {
+                  if (s != "hello" || i != 42)
+                      throw std::runtime_error("Handler 1: unexpected signal parameters!");
 
-            ++handler_1_calls;
-        });
+                  ++handler_1_calls;
+              });
 
-        proxy_session_manager.signal_subscribe("TestSignal", [&handler_2_calls](const std::string& s, int32_t i) {
-            if (s != "hello" || i != 42)
-                throw std::runtime_error("Handler 2: unexpected signal parameters!");
+        const auto handler_2_subscription
+            = proxy_session_manager.signal_subscribe("TestSignal", [&handler_2_calls](const std::string& s, int32_t i) {
+                  if (s != "hello" || i != 42)
+                      throw std::runtime_error("Handler 2: unexpected signal parameters!");
 
-            ++handler_2_calls;
-        });
+                  ++handler_2_calls;
+              });
 
         proxy.call<void>("EmitTestSignal");
 
@@ -65,6 +67,16 @@ int main()
             throw std::runtime_error("Each handler should have been called once, but handler 1 was called "
                                      + std::to_string(handler_1_calls) + " times and handler 2 "
                                      + std::to_string(handler_2_calls) + " times!");
+
+        proxy_session_manager.signal_unsubscribe(handler_1_subscription);
+        proxy.call<void>("EmitTestSignal");
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+        if (handler_1_calls != 1 || handler_2_calls != 2)
+            throw std::runtime_error("Unsubscribing handler 1 did not remove only that subscription!");
+
+        proxy_session_manager.signal_unsubscribe(handler_1_subscription);
+        proxy_session_manager.signal_unsubscribe(handler_2_subscription);
 
         easydbuspp::main_loop::instance().stop();
         easydbuspp::main_loop::instance().wait();

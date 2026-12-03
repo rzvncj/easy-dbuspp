@@ -8,6 +8,7 @@
 #include "lifetime_guard.h"
 #include "types.h"
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <gio/gio.h>
 #include <memory>
@@ -37,6 +38,9 @@ class session_manager {
     using signal_handler_t = std::function<void(GVariant*)>;
 
 public:
+    //! Identifies one signal subscription.
+    using signal_subscription_id_t = std::uint32_t;
+
     /*!
      * Constructor. This synchronously connects to the D-Bus, but does not request a bus name.
      * It's the constructor to use when you only need to create proxies.
@@ -88,12 +92,29 @@ public:
      *                       Again, this will be missing for broadcast signals.
      * @param object_path    (Optional) The path of the object that is emitting the signal. Leave empty
      *                       when expecting broadcast signals.
+     * @return               An ID that can be passed to signal_unsubscribe(). Returns 0 if there is no connection yet.
      *
      * @throw std::runtime_error if the signal name, sender, interface name or object path isn't valid.
      */
     template <typename C>
-    void signal_subscribe(const std::string& signal_name, C&& callable, const std::string& sender = {},
-                          const std::string& interface_name = {}, const object_path_t& object_path = {});
+    signal_subscription_id_t signal_subscribe(const std::string& signal_name, C&& callable,
+                                              const std::string& sender = {}, const std::string& interface_name = {},
+                                              const object_path_t& object_path = {});
+
+    /**
+     * Remove one signal subscription. Safe to call with 0 or an already removed ID.
+     *
+     * Once this returns, the subscription's handler is not running and will never run again: a handler that is
+     * running on another thread is waited for, and deliveries GDBus already queued are discarded. That makes it
+     * safe to free what the handler uses right after unsubscribing. The exception is a call from within the
+     * subscription's own handler (e.g. for a one-shot subscription): it can't wait for itself, so it only prevents
+     * later deliveries.
+     *
+     * Don't call this while holding a lock the handler needs, or the two would wait for each other.
+     *
+     * @param subscription_id An ID returned by signal_subscribe().
+     */
+    void signal_unsubscribe(signal_subscription_id_t subscription_id);
 
 private:
     void attach(object* object_ptr);
@@ -103,12 +124,14 @@ private:
 
     //! What GDBus passes to on_signal() for one subscription.
     struct signal_subscription {
-        lifetime_guard_ptr guard;
+        lifetime_guard_ptr guard;     // The session_manager's.
+        lifetime_guard_ptr own_guard; // Lets signal_unsubscribe() wait for this subscription's handler.
         signal_handler_t   handler;
     };
 
-    void subscribe_to_signal(const std::string& signal_name, const signal_handler_t& handler, const std::string& sender,
-                             const std::string& interface_name, const object_path_t& object_path);
+    guint subscribe_to_signal(const std::string& signal_name, const signal_handler_t& handler,
+                              const std::string& sender, const std::string& interface_name,
+                              const object_path_t& object_path);
 
     static void free_signal_subscription(gpointer data) noexcept;
 
@@ -124,15 +147,15 @@ private:
                           gpointer user_data);
 
 private:
-    guint                            owner_id_ {0};
-    std::string                      bus_name_;
-    std::shared_ptr<object_registry> registry_ {std::make_shared<object_registry>()};
-    std::mutex                       signal_subscriptions_mutex_;
-    std::atomic<GDBusConnection*>    connection_ {nullptr}; // Set (once) from the main loop thread.
-    name_lost_handler_t              name_lost_handler_;
-    std::mutex                       name_lost_handler_mutex_;
-    std::vector<guint>               signal_subscription_ids_; // Guarded by the mutex above.
-    lifetime_guard_ptr               lifetime_ {std::make_shared<lifetime_guard>(this)};
+    guint                                         owner_id_ {0};
+    std::string                                   bus_name_;
+    std::shared_ptr<object_registry>              registry_ {std::make_shared<object_registry>()};
+    std::mutex                                    signal_subscriptions_mutex_;
+    std::atomic<GDBusConnection*>                 connection_ {nullptr}; // Set (once) from the main loop thread.
+    name_lost_handler_t                           name_lost_handler_;
+    std::mutex                                    name_lost_handler_mutex_;
+    std::unordered_map<guint, lifetime_guard_ptr> signal_subscriptions_; // Guarded by the mutex above.
+    lifetime_guard_ptr                            lifetime_ {std::make_shared<lifetime_guard>(this)};
 
     friend class object;
     friend class proxy;

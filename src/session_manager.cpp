@@ -30,16 +30,16 @@ session_manager::session_manager(bus_type_t bus_type, const std::string& bus_nam
 
 session_manager::~session_manager() noexcept
 {
-    std::vector<guint> subscription_ids;
+    decltype(signal_subscriptions_) subscriptions;
 
     {
         const std::lock_guard lock {signal_subscriptions_mutex_};
-        subscription_ids.swap(signal_subscription_ids_);
+        subscriptions.swap(signal_subscriptions_);
     }
 
     if (connection_) {
-        for (const guint id : subscription_ids)
-            g_dbus_connection_signal_unsubscribe(connection_, id);
+        for (const auto& subscription : subscriptions)
+            g_dbus_connection_signal_unsubscribe(connection_, subscription.first);
     }
 
     // The connection is shared and outlives us, so signals may still be in flight, and so may be the bus name
@@ -168,13 +168,13 @@ void session_manager::name_lost_handler(const name_lost_handler_t& handler)
     name_lost_handler_ = handler;
 }
 
-void session_manager::subscribe_to_signal(const std::string& signal_name, const signal_handler_t& handler,
-                                          const std::string& sender, const std::string& interface_name,
-                                          const object_path_t& object_path)
+guint session_manager::subscribe_to_signal(const std::string& signal_name, const signal_handler_t& handler,
+                                           const std::string& sender, const std::string& interface_name,
+                                           const object_path_t& object_path)
 {
     if (!connection_) {
         g_critical("Can't subscribe to signal '%s': there is no D-Bus connection yet", signal_name.c_str());
-        return;
+        return 0;
     }
 
     // GDBus rejects invalid arguments without freeing the user data, so check them first.
@@ -195,7 +195,9 @@ void session_manager::subscribe_to_signal(const std::string& signal_name, const 
 
     // GDBus keeps this (and calls free_signal_subscription()) until the subscription is gone and no
     // delivery is pending anymore. Every subscription has its own handler.
-    auto* subscription = new signal_subscription {lifetime_, handler};
+    auto* subscription      = new signal_subscription {lifetime_, nullptr, handler};
+    subscription->own_guard = std::make_shared<lifetime_guard>(subscription);
+    const auto own_guard    = subscription->own_guard;
 
     const guint id = g_dbus_connection_signal_subscribe(
         connection_, sender.empty() ? nullptr : sender.c_str(),
@@ -204,7 +206,35 @@ void session_manager::subscribe_to_signal(const std::string& signal_name, const 
         on_signal, subscription, free_signal_subscription);
 
     const std::lock_guard lock {signal_subscriptions_mutex_};
-    signal_subscription_ids_.push_back(id);
+    signal_subscriptions_.emplace(id, own_guard);
+    return static_cast<signal_subscription_id_t>(id);
+}
+
+void session_manager::signal_unsubscribe(signal_subscription_id_t subscription_id)
+{
+    if (subscription_id == 0)
+        return;
+
+    lifetime_guard_ptr guard;
+
+    {
+        const std::lock_guard lock {signal_subscriptions_mutex_};
+        const auto            it = signal_subscriptions_.find(static_cast<guint>(subscription_id));
+        if (it == signal_subscriptions_.end())
+            return;
+
+        guard = std::move(it->second);
+        signal_subscriptions_.erase(it);
+    }
+
+    if (auto* connection = connection_.load())
+        g_dbus_connection_signal_unsubscribe(connection, static_cast<guint>(subscription_id));
+
+    // GDBus may still deliver signals it had already queued, and the handler may be running right now.
+    if (request_scope::is_handling_request_of(*guard))
+        guard->close_without_waiting();
+    else
+        guard->close();
 }
 
 void session_manager::free_signal_subscription(gpointer data) noexcept
@@ -221,7 +251,12 @@ void session_manager::on_signal(GDBusConnection* /* connection */, const gchar* 
     if (!subscription.guard->enter<session_manager>())
         return;
 
-    const request_scope scope {*subscription.guard};
+    const request_scope manager_scope {*subscription.guard};
+
+    if (!subscription.own_guard->enter<signal_subscription>())
+        return;
+
+    const request_scope scope {*subscription.own_guard};
 
     try {
         subscription.handler(parameters);
