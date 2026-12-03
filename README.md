@@ -53,7 +53,10 @@ library automatically invokes your lambda and does all the legwork of packing th
 value and sending it back to the caller. You don't have to know anyting else!
 
 **Internally, the library uses a thread pool for running methods, so methods will run in
-parallel. If you need to use synchronization inside them in light of that fact, please do.**
+parallel. Property access and signal callbacks run on the main-loop thread and can run
+concurrently with methods. If you use the plain lvalue form of `add_property()`, the
+library provides no synchronization for the referenced value; synchronize it yourself,
+or use the atomic and mutex-protected property forms described below.**
 
 ### Reporting errors
 
