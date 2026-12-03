@@ -124,6 +124,9 @@ template <typename C>
 void object::add_method(const std::string& name, C&& callable, const std::vector<std::string>& in_argument_names,
                         const std::vector<std::string>& out_argument_names)
 {
+    if (registration_id_ != 0)
+        throw std::runtime_error("Can't add method '" + name + "' to an already registered object!");
+
     using std_function_type = decltype(std::function {std::forward<C>(callable)});
 
     if (methods_.find(name) != methods_.end())
@@ -196,6 +199,9 @@ std::function<void(const std::string&, A...)> object::add_signal(const std::stri
 template <typename T>
 void object::add_property(const std::string& name, T&& value)
 {
+    if (registration_id_ != 0)
+        throw std::runtime_error("Can't add property '" + name + "' to an already registered object!");
+
     if (properties_.find(name) != properties_.end())
         throw std::runtime_error("Property '" + name + "' was already added!");
 
@@ -233,6 +239,9 @@ void object::add_property(const std::string& name, T&& value)
 template <typename T>
 void object::add_property(const std::string& name, std::atomic<T>& value)
 {
+    if (registration_id_ != 0)
+        throw std::runtime_error("Can't add property '" + name + "' to an already registered object!");
+
     if (properties_.find(name) != properties_.end())
         throw std::runtime_error("Property '" + name + "' was already added!");
 
@@ -256,6 +265,9 @@ template <typename T>
 void object::add_property(const std::string& name, const std::function<T()>& getter,
                           const std::function<bool(const T&)>& setter)
 {
+    if (registration_id_ != 0)
+        throw std::runtime_error("Can't add property '" + name + "' to an already registered object!");
+
     if (!setter && !getter)
         throw std::runtime_error("Property '" + name + "': needs to provide at least a setter or a getter!");
 

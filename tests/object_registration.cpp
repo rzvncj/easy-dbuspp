@@ -84,19 +84,34 @@ int main()
         if (late_proxy.call<std::string>("LatePing") != "late pong")
             throw std::runtime_error("The late object should answer after publish()!");
 
-        // Publishing again picks up later additions.
-        late_object.add_method("LatePing2", [] {
-            return std::string {"later pong"};
-        });
+        bool exception_caught {false};
 
-        late_object.publish();
+        try {
+            late_object.add_method("LatePing2", [] {
+                return std::string {"later pong"};
+            });
+        } catch (const std::runtime_error&) {
+            exception_caught = true;
+        }
 
-        if (late_proxy.call<std::string>("LatePing2") != "later pong")
-            throw std::runtime_error("The re-published object should answer 'LatePing2'!");
+        if (!exception_caught)
+            throw std::runtime_error("Adding a method to a registered object should have thrown!");
+
+        int late_property {0};
+        exception_caught = false;
+
+        try {
+            late_object.add_property("LateProperty", late_property);
+        } catch (const std::runtime_error&) {
+            exception_caught = true;
+        }
+
+        if (!exception_caught)
+            throw std::runtime_error("Adding a property to a registered object should have thrown!");
 
         // Registering a path and interface that are taken reports the failure to the caller.
         easydbuspp::object another_duplicate {obj_session_manager, INTERFACE_NAME, OBJECT_PATH};
-        bool               exception_caught {false};
+        exception_caught = false;
 
         try {
             another_duplicate.publish();
