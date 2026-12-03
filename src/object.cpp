@@ -201,8 +201,11 @@ void object::publish()
     if (registry_->objects.find(this) == registry_->objects.end())
         throw std::runtime_error("Can't publish an object that has been removed!");
 
-    if (!session_manager_.connection_)
+    // The bus-acquired callback registers what has been asked for, under the same lock.
+    if (!session_manager_.connection_) {
+        registration_mode_ = registration_mode::AUTOMATIC;
         return;
+    }
 
     disconnect();
     connect();

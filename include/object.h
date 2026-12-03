@@ -248,7 +248,9 @@ public:
      * Register the object on the bus right now, using what has been added to it so far. Needed for objects created
      * after their session_manager has already established its bus connection, and for registration_mode::MANUAL
      * objects (registration of other objects happens automatically). Calling it again re-registers the object. Methods
-     * and properties cannot be added after the object is registered. Does nothing if there is no bus connection yet.
+     * and properties cannot be added after the object is registered.
+     * If there is no bus connection yet, the object is registered as soon as there is one, as if it had been created
+     * with registration_mode::AUTOMATIC.
      *
      * @throw std::runtime_error if the registration fails (e.g. another object already uses this path and interface).
      */

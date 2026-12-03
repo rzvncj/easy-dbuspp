@@ -17,6 +17,17 @@ int main()
         easydbuspp::object          object {obj_session_manager, INTERFACE_NAME, OBJECT_PATH,
                                             easydbuspp::object::registration_mode::MANUAL};
 
+        // Published before there is a connection: it must get registered once there is one.
+        const easydbuspp::object_path_t EARLY_OBJECT_PATH {"/net/test/EasyDBuspp/EarlyObject"};
+        easydbuspp::object              early_object {obj_session_manager, INTERFACE_NAME, EARLY_OBJECT_PATH,
+                                                      easydbuspp::object::registration_mode::MANUAL};
+
+        early_object.add_method("EarlyPing", [] {
+            return std::string {"early pong"};
+        });
+
+        early_object.publish();
+
         easydbuspp::main_loop::instance().run_async();
         wait_for_service(BUS_NAME);
 
@@ -27,6 +38,11 @@ int main()
 
         easydbuspp::session_manager proxy_session_manager {easydbuspp::bus_type_t::SESSION};
         easydbuspp::proxy           proxy {proxy_session_manager, BUS_NAME, INTERFACE_NAME, OBJECT_PATH};
+
+        easydbuspp::proxy early_proxy {proxy_session_manager, BUS_NAME, INTERFACE_NAME, EARLY_OBJECT_PATH};
+
+        if (early_proxy.call<std::string>("EarlyPing") != "early pong")
+            throw std::runtime_error("An object published before the connection should have been registered!");
 
         bool exception_caught {false};
 
