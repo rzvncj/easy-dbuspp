@@ -3,8 +3,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 #include <idle_detector.h>
+#include <mutex>
 #include <object.h>
 #include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace easydbuspp {
 
@@ -15,6 +18,52 @@ void return_method_error(GDBusMethodInvocation* invocation, const gchar* interfa
     const std::unique_ptr<gchar, decltype(&g_free)> error_name {g_strconcat(interface_name, ".MethodError", nullptr),
                                                                 g_free};
     g_dbus_method_invocation_return_dbus_error(invocation, error_name.get(), message);
+}
+
+void return_method_error(GDBusMethodInvocation* invocation, const gchar* interface_name,
+                         const std::exception& exception) noexcept
+{
+    if (const auto* error = dynamic_cast<const dbus_error*>(&exception)) {
+        g_dbus_method_invocation_return_dbus_error(invocation, error->name().c_str(), error->what());
+        return;
+    }
+
+    return_method_error(invocation, interface_name, exception.what());
+}
+
+void set_property_error(GError** error, const std::exception& exception) noexcept
+{
+    if (const auto* dbus_exception = dynamic_cast<const dbus_error*>(&exception)) {
+        static std::mutex                           mutex;
+        static std::unordered_map<std::string, int> error_codes;
+        static std::unordered_set<std::string>      unregistered_error_names;
+        static int                                  next_error_code {1};
+        static const GQuark                         error_domain = g_quark_from_static_string("easydbuspp-dbus-error");
+
+        const std::lock_guard lock {mutex};
+        if (error_codes.find(dbus_exception->name()) == error_codes.end()
+            && unregistered_error_names.find(dbus_exception->name()) == unregistered_error_names.end()) {
+            auto it = error_codes.emplace(dbus_exception->name(), next_error_code).first;
+            if (!g_dbus_error_register_error(error_domain, it->second, it->first.c_str())) {
+                error_codes.erase(it);
+                unregistered_error_names.emplace(dbus_exception->name());
+            } else {
+                ++next_error_code;
+            }
+        }
+
+        if (const auto registered = error_codes.find(dbus_exception->name()); registered != error_codes.end()) {
+            g_set_error_literal(error, error_domain, registered->second, dbus_exception->what());
+            return;
+        }
+
+        GError* mapped = g_dbus_error_new_for_dbus_error(dbus_exception->name().c_str(), dbus_exception->what());
+        g_dbus_error_strip_remote_error(mapped);
+        g_propagate_error(error, mapped);
+        return;
+    }
+
+    g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_FAILED, "%s", exception.what());
 }
 
 } // end of anonymous namespace
@@ -215,7 +264,7 @@ void object::handle_method_call(GDBusConnection* /* connection */, const gchar* 
                     g_dbus_method_invocation_return_value_with_unix_fd_list(invocation, ret, out_fd_list.get());
 
                 } catch (const std::exception& e) {
-                    return_method_error(invocation, interface_name, e.what());
+                    return_method_error(invocation, interface_name, e);
                 } catch (...) {
                     return_method_error(invocation, interface_name, "Unknown exception!");
                 }
@@ -230,7 +279,7 @@ void object::handle_method_call(GDBusConnection* /* connection */, const gchar* 
         }
 
     } catch (const std::exception& e) {
-        return_method_error(invocation, interface_name, e.what());
+        return_method_error(invocation, interface_name, e);
     } catch (...) {
         return_method_error(invocation, interface_name, "Unknown exception!");
     }
@@ -280,7 +329,7 @@ GVariant* object::handle_get_property(GDBusConnection* /* connection */, const g
         return getter();
 
     } catch (const std::exception& e) {
-        g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_FAILED, "%s", e.what());
+        set_property_error(error, e);
         return nullptr;
     } catch (...) {
         g_set_error_literal(error, G_DBUS_ERROR, G_DBUS_ERROR_FAILED, "Unknown exception!");
@@ -337,7 +386,7 @@ gboolean object::handle_set_property(GDBusConnection* /* connection */, const gc
         return TRUE;
 
     } catch (const std::exception& e) {
-        g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_FAILED, "%s", e.what());
+        set_property_error(error, e);
         return FALSE;
     } catch (...) {
         g_set_error_literal(error, G_DBUS_ERROR, G_DBUS_ERROR_FAILED, "Unknown exception!");

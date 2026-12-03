@@ -28,8 +28,16 @@ R proxy::call(const std::string& method_name, const A&... parameters) const
     g_error_ptr        error {raw_error, g_error_free};
     g_unix_fd_list_ptr out_fd_list_raii_holder {out_fd_list, g_object_unref};
 
-    if (!result)
+    if (!result) {
+        const std::unique_ptr<gchar, decltype(&g_free)> remote_name {g_dbus_error_get_remote_error(error.get()),
+                                                                     g_free};
+        if (remote_name) {
+            g_dbus_error_strip_remote_error(error.get());
+            throw dbus_error {remote_name.get(), error->message};
+        }
+
         throw std::runtime_error("Proxy method call error: " + std::string {error ? error->message : "unknown error"});
+    }
 
     if constexpr (!std::is_void_v<R>) {
         if constexpr (is_tuple_like_v<R>) {

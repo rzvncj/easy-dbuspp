@@ -57,7 +57,7 @@ public:
      *                    of the method.
      * @return            Whatever the remote method returns. For multiple return values, this
      *                    will need to be an `std::tuple`.
-     * @throw             std::runtime_error
+     * @throw             dbus_error for a remote error with a D-Bus error name; std::runtime_error otherwise
      */
     template <typename R, typename... A>
     [[nodiscard]] R call(const std::string& method_name, const A&... parameters) const;

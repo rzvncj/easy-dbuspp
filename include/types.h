@@ -14,6 +14,7 @@
 #include <tuple>
 #include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -31,6 +32,21 @@ struct dbus_context {
     std::string   interface_name;
     object_path_t object_path;
     std::string   name;
+};
+
+//! An exception that is returned to D-Bus clients with a custom error name.
+class dbus_error : public std::runtime_error {
+public:
+    dbus_error(std::string name, std::string message) : std::runtime_error {std::move(message)}, name_ {std::move(name)}
+    {
+        if (!g_dbus_is_error_name(name_.c_str()))
+            throw std::invalid_argument {"Invalid D-Bus error name: " + name_};
+    }
+
+    const std::string& name() const noexcept { return name_; }
+
+private:
+    std::string name_;
 };
 
 using g_variant_ptr         = std::unique_ptr<GVariant, decltype(&g_variant_unref)>;

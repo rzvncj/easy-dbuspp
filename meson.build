@@ -94,6 +94,7 @@ endforeach
 test_names = [
     'main_loop_stop_before_run',
     'methods',
+    'custom_errors',
     'dbus_context',
     'properties',
     'property_setter_rejects',

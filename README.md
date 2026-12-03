@@ -475,6 +475,15 @@ method, setting or reading a property) is handled. The callback needs to take tw
 If the values in the `dbus_context` object don't pass your validation criteria, just throw
 an `std::exception`-derived exception and the D-Bus request will not be processed.
 
+To return a specific D-Bus error name, throw `easydbuspp::dbus_error` from a method,
+property callback, or pre-request handler:
+
+```cpp
+throw easydbuspp::dbus_error {"net.example.Error.NotReady", "The service is not ready"};
+```
+
+The exception's name and message are returned to the D-Bus client.
+
 ```cpp
 object.pre_request_handler(
     [&obj_session_manager](easydbuspp::object::request_type req_type, const easydbuspp::dbus_context& dc) {
