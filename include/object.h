@@ -171,7 +171,8 @@ public:
      *                       signal parameters.
      * @return               A function you can now call to emit the signal. Just call it as you would
      *                       any regular function.
-     * @throw                std::runtime_error, also if a signal with this name was already added.
+     * @throw                std::runtime_error if the object is already registered, or if a signal with this name
+     *                       was already added.
      */
     template <typename... A>
     [[nodiscard]] std::function<void(A...)> add_broadcast_signal(const std::string&              name,
@@ -196,7 +197,8 @@ public:
      *                       This is the destination bus name. So where for a broadcast signal you'd
      *                       just say `my_signal(parameters)` and it would be sent to everyone, here
      *                       you'd need to say `my_signal(<unique_bus_name>, parameters)`.
-     * @throw                std::runtime_error, also if a signal with this name was already added.
+     * @throw                std::runtime_error if the object is already registered, or if a signal with this name
+     *                       was already added.
      */
     template <typename... A>
     [[nodiscard]] std::function<void(const std::string&, A...)>

@@ -163,6 +163,9 @@ std::function<void(const std::string&, A...)> object::add_signal(const std::stri
 {
     const std::lock_guard lock {registry_->mutex};
 
+    if (registration_id_ != 0)
+        throw std::runtime_error("Can't add signal '" + name + "' to an already registered object!");
+
     if (!argument_names.empty() && argument_names.size() != sizeof...(A))
         throw std::runtime_error("Signal '" + name
                                  + "': number of in argument names does not match number of arguments!");

@@ -109,6 +109,17 @@ int main()
         if (!exception_caught)
             throw std::runtime_error("Adding a property to a registered object should have thrown!");
 
+        exception_caught = false;
+
+        try {
+            static_cast<void>(late_object.add_broadcast_signal<int>("LateSignal"));
+        } catch (const std::runtime_error&) {
+            exception_caught = true;
+        }
+
+        if (!exception_caught)
+            throw std::runtime_error("Adding a signal to a registered object should have thrown!");
+
         // Registering a path and interface that are taken reports the failure to the caller.
         easydbuspp::object another_duplicate {obj_session_manager, INTERFACE_NAME, OBJECT_PATH};
         exception_caught = false;
