@@ -69,6 +69,17 @@ public:
     //! Destructor. If applicable, will disconnect the object from its D-Bus connection.
     ~object() noexcept;
 
+    /*!
+     * Unregister this object immediately and invoke destroy after all in-flight handlers finish. This is intended for
+     * removing an object from one of its own handlers; destroy must release the object's owning storage.
+     * The callback may run synchronously or on the thread that finishes the last request, and may race with other
+     * destruction paths. It must be idempotent, must not access the object, and should erase the owner entry under its
+     * owner's lock.
+     *
+     * @throw std::runtime_error if the object is not registered, is already being removed, or destroy is empty.
+     */
+    void remove_later(std::function<void()> destroy);
+
     object(const object&)            = delete;
     object& operator=(const object&) = delete;
 

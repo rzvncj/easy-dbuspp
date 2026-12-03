@@ -49,6 +49,25 @@ object::~object() noexcept
     lifetime_->close();
 }
 
+void object::remove_later(std::function<void()> destroy)
+{
+    std::function<void()> callback;
+
+    {
+        const std::lock_guard lock {registry_->mutex};
+
+        if (registration_id_ == 0)
+            throw std::runtime_error("Can't remove an object that is not registered!");
+
+        callback = lifetime_->close_later(std::move(destroy));
+        disconnect();
+        registry_->objects.erase(this);
+    }
+
+    if (callback)
+        callback();
+}
+
 std::string object::introspection_xml() const
 {
     return "<node>\n <interface name='" + xml_escape(interface_name_) + "'>\n" + methods_xml_ + properties_xml_
@@ -128,6 +147,9 @@ void object::publish()
 
     // Same lock as the bus-acquired callback, which connects this object too.
     const std::lock_guard lock {registry_->mutex};
+
+    if (registry_->objects.find(this) == registry_->objects.end())
+        throw std::runtime_error("Can't publish an object that has been removed!");
 
     if (!session_manager_.connection_)
         return;

@@ -6,9 +6,11 @@
 #define EASYDBUSPP_LIFETIME_GUARD_H_INCLUDED
 
 #include <condition_variable>
+#include <functional>
 #include <glib.h>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 
 namespace easydbuspp {
 
@@ -28,11 +30,14 @@ public:
         return static_cast<T*>(enter_owner());
     }
 
-    //! Ends a request counted by enter().
-    void leave() noexcept;
+    //! Ends a request counted by enter() and returns a deferred callback, if one is ready.
+    std::function<void()> leave() noexcept;
 
-    //! Refuses new requests and waits for the in-flight ones to finish.
+    //! Refuses new requests, discards pending deferred cleanup, and waits for in-flight requests to finish.
     void close();
+
+    //! Refuses new requests and returns a callback to run after in-flight requests finish.
+    std::function<void()> close_later(std::function<void()> callback);
 
 private:
     void* enter_owner();
@@ -41,6 +46,7 @@ private:
     std::condition_variable cv_;
     void*                   owner_;
     size_t                  in_flight_ {0};
+    std::function<void()>   deferred_callback_;
 };
 
 using lifetime_guard_ptr = std::shared_ptr<lifetime_guard>;
