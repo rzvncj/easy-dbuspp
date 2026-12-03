@@ -262,6 +262,35 @@ void object::add_property(const std::string& name, std::atomic<T>& value)
 }
 
 template <typename T>
+void object::add_property(const std::string& name, T& value, std::shared_mutex& mutex)
+{
+    if (registration_id_ != 0)
+        throw std::runtime_error("Can't add property '" + name + "' to an already registered object!");
+
+    if (properties_.find(name) != properties_.end())
+        throw std::runtime_error("Property '" + name + "' was already added!");
+
+    std::string property_xml {"  <property name='" + xml_escape(name) + "' type='" + to_dbus_type_string<T>()
+                              + "' access='readwrite'/>\n"};
+    properties_xml_ += property_xml;
+
+    properties_[name] = std::pair<property_read_handler_t, property_write_handler_t>(
+        [&value, &mutex] {
+            const std::shared_lock lock {mutex};
+            return to_gvariant(value);
+        },
+        [this, &value, &mutex, name](GVariant* new_value) {
+            T stored_value = from_gvariant<T>(new_value);
+            {
+                const std::unique_lock lock {mutex};
+                value = stored_value;
+            }
+            emit_properties_update_signal(name, to_gvariant(stored_value));
+            return TRUE;
+        });
+}
+
+template <typename T>
 void object::add_property(const std::string& name, const std::function<T()>& getter,
                           const std::function<bool(const T&)>& setter)
 {

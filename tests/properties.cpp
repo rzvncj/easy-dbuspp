@@ -7,6 +7,7 @@
 #include <atomic>
 #include <easydbuspp.h>
 #include <iostream>
+#include <shared_mutex>
 
 int main()
 {
@@ -23,6 +24,10 @@ int main()
 
         std::atomic<double> double_property {3.14};
         object.add_property("ReadWriteDouble", double_property);
+
+        std::shared_mutex        musicians_mutex;
+        std::vector<std::string> musicians;
+        object.add_property("Musicians", musicians, musicians_mutex);
 
         std::string write_only_string_property;
 
@@ -83,6 +88,11 @@ int main()
 
         if (write_only_string_property != "test value")
             throw std::runtime_error("'WriteOnlyString' is not the expected value!");
+
+        proxy.property("Musicians", std::vector<std::string> {"Alice", "Bob"});
+
+        if (proxy.property<std::vector<std::string>>("Musicians") != std::vector<std::string> {"Alice", "Bob"})
+            throw std::runtime_error("'Musicians' is not the expected value!");
 
         exception_caught = false;
 

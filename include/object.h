@@ -16,6 +16,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -125,6 +126,19 @@ public:
      */
     template <typename T>
     void add_property(const std::string& name, std::atomic<T>& value);
+
+    /*!
+     * Add a mutex-protected read-write property. The mutex must also be used by
+     * any other code accessing value.
+     *
+     * @param name  The name of the property, as displayed when introspecting the D-Bus object.
+     * @param value The value backing the property. It must outlive the object.
+     * @param mutex The shared mutex protecting value. It must outlive the object.
+     * @throw std::runtime_error if the object is already registered, or if a property with this name was already
+     *                       added.
+     */
+    template <typename T>
+    void add_property(const std::string& name, T& value, std::shared_mutex& mutex);
 
     /*!
      * Add a property (generates XML introspection data as well). This will create a read, readwrite,
