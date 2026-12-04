@@ -69,6 +69,16 @@ easy_dbuspp = library(
     install: true,
 )
 
+easy_dbuspp_dep = declare_dependency(
+    link_with: easy_dbuspp,
+    include_directories: incdir,
+    dependencies: [
+        dep_gio,
+        dep_threads,
+    ],
+)
+meson.override_dependency('easy-dbuspp', easy_dbuspp_dep)
+
 pkg.generate(easy_dbuspp, subdirs: 'easy-dbuspp')
 
 example_names = [
