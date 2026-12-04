@@ -4,7 +4,7 @@
 
 #include "wait_for_service.h"
 #include <easydbuspp.h>
-#include <filesystem>
+#include <fcntl.h>
 #include <iostream>
 #include <map>
 #include <unistd.h>
@@ -15,8 +15,17 @@ using easydbuspp::unix_fd_t;
 
 size_t open_fd_count()
 {
-    return static_cast<size_t>(
-        std::distance(std::filesystem::directory_iterator {"/proc/self/fd"}, std::filesystem::directory_iterator {}));
+    const long max_fd = sysconf(_SC_OPEN_MAX);
+    if (max_fd < 0)
+        throw std::runtime_error("Could not determine the maximum file descriptor!");
+
+    size_t count = 0;
+    for (int fd = 0; fd < max_fd; ++fd) {
+        if (fcntl(fd, F_GETFD) != -1)
+            ++count;
+    }
+
+    return count;
 }
 
 std::string read_all(int fd)

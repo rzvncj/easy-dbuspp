@@ -33,8 +33,10 @@ int main()
 
                 easydbuspp::org_freedesktop_dbus_proxy dbus_proxy(obj_session_manager);
 
+#ifndef __APPLE__
                 if (getpid() != dbus_proxy.pid(dc.bus_name))
                     throw std::runtime_error("Unexpected sender PID!");
+#endif
 
                 if (getuid() != dbus_proxy.uid(dc.bus_name))
                     throw std::runtime_error("Unexpected sender UID!");
