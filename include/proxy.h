@@ -143,9 +143,10 @@ public:
     void cached_property(const std::string& property_name, const T& new_value);
 
     /*!
-     * Sets a property directly on the remote object. Assuming that the remote object triggers
-     * the `"PropertiesChanged"` signal, our cache gets updated as well. So a subsequent
-     * read from the cache will reflect the remote change.
+     * Sets a property directly on the remote object. Once the call succeeds, our cache is updated
+     * with the new value as well (unless the proxy was created with property_loading::DO_NOT_LOAD),
+     * so a subsequent read from the cache will reflect the change. If the remote object triggers the
+     * `"PropertiesChanged"` signal, the cache is later refreshed with the value it reports.
      *
      * This is expensive, because it incurs a proxy call to `org.freedesktop.DBus.Properties.Set`.
      *

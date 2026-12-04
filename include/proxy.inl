@@ -115,6 +115,16 @@ void proxy::property(const std::string& property_name, const T& new_value)
         props_proxy.call<void>("Set", interface_name_, property_name, std::variant<std::string> {new_value});
     else
         props_proxy.call<void>("Set", interface_name_, property_name, std::variant<T> {new_value});
+
+    // The "PropertiesChanged" signal is dispatched asynchronously, so it may not have reached us by the time the
+    // Set reply did. Update the cache ourselves so a subsequent cached read reflects the change; the signal still
+    // overwrites it with whatever value the remote object actually settled on.
+    if (properties_ != property_loading::DO_NOT_LOAD) {
+        if constexpr (decay_same_v<T, char*>)
+            cached_property(property_name, std::string {new_value});
+        else
+            cached_property(property_name, new_value);
+    }
 }
 
 template <typename T>
