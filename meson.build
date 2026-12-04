@@ -7,7 +7,7 @@ project(
     'cpp',
     default_options: ['cpp_std=c++17', 'werror=true', 'cpp_args=-W -Wall'],
     license: 'AGPL-3.0',
-    version: '0.3.3',
+    version: '0.3.4',
     meson_version: '>= 0.58',
 )
 
