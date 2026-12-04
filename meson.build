@@ -7,7 +7,7 @@ project(
     'cpp',
     default_options: ['cpp_std=c++17', 'werror=true', 'cpp_args=-W -Wall'],
     license: 'AGPL-3.0',
-    version: '0.3.1',
+    version: '0.3.2',
     meson_version: '>= 0.58',
 )
 
@@ -144,6 +144,10 @@ foreach name : test_names
     exe = executable(
         name,
         'tests' / name + '.cpp',
+        cpp_args: [
+            '-include',
+            join_paths(meson.current_source_dir(), 'tests/test_dbus_session.h'),
+        ],
         include_directories: incdir,
         dependencies: [
             dep_gio,
